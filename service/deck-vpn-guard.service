@@ -1,0 +1,23 @@
+[Unit]
+Description=Personal Deck VPN Guard
+After=local-fs.target
+RequiresMountsFor=/home/.deck-vpn-guard
+Before=NetworkManager.service
+
+[Service]
+Type=notify
+User=root
+Group=root
+UMask=0077
+RuntimeDirectory=deck-vpn-guard
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/python3 -I /home/.deck-vpn-guard/guard.py
+Restart=on-failure
+RestartSec=3
+TimeoutStartSec=45
+TimeoutStopSec=15
+KillMode=control-group
+NotifyAccess=main
+
+[Install]
+WantedBy=multi-user.target

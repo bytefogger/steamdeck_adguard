@@ -1,0 +1,1 @@
+{"name":"Deck VPN Guard","author":"Personal project","flags":["root"],"api_version":1,"publish":{"tags":["vpn","network"],"description":"Personal control panel for AdGuard VPN with a separately installed local guard service.","image":""}}
