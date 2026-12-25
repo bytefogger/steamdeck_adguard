@@ -1,0 +1,5 @@
+This repository retains its GNU GPL v3 project license (LICENSE). The original application code was offered under MIT (LICENSE-MIT); the MIT notice is retained. The connection and daemon status polling approach was adapted from the MIT-licensed reference project. The build uses the Decky Rollup preset and template configuration; the reference configuration was adapted from gomburger/decky-adguard-vpn v0.9.1 (MIT; LICENSE-template).
+
+The compiled frontend bundles @decky/api 1.2.0, used under LGPL-2.1 (LICENSE-decky-api). Source is included in the frontend source map and is available at https://github.com/SteamDeckHomebrew/loader-api. @decky/ui is resolved from the Decky runtime (not bundled). Anyone may rebuild the frontend using the included source and lockfile.
+
+service/adguard.gpg is AdGuard's public signing key, fingerprint 28645AC9776EC4C00BCE2AFC0FE641E7235E2EC6. It is included only for signature verification. The proprietary official AdGuard CLI is not included or redistributed, and is subject to AdGuard's terms. This personal project is not affiliated with AdGuard, Valve, or the Decky project.
