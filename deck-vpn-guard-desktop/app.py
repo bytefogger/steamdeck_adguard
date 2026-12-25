@@ -8,6 +8,7 @@ from tkinter import ttk, messagebox
 import webbrowser
 from client import Bridge
 from diagnostics import EXTERNAL_URL, run_test, summarize, same_network, addresses
+from tray import Tray
 
 BG="#131e2b"; CARD="#1b3444"; FIELD="#203143"; FG="#edf5fb"; MUTED="#b6c8d6"; GOOD="#84e6ae"; WARN="#ffd080"; BAD="#ff9494"; BLUE="#416b8a"
 FONT=("DejaVu Sans", 10)
@@ -15,13 +16,16 @@ class App:
     def __init__(self, root, bridge=None):
         self.root=root; self.bridge=bridge or Bridge()
         self.state=None; self.baseline=None; self.last_test_state=None; self.busy=False; self.closed=False
-        self.queue=queue.Queue(); self.dialog=None
-        root.title("Deck VPN Guard"); root.geometry("480x720"); root.minsize(420,620); root.configure(bg=BG);root.protocol("WM_DELETE_WINDOW",self.close)
+        self.queue=queue.Queue(); self.dialog=None; self.tray=None
+        root.title("Deck VPN Guard"); root.geometry("480x720"); root.minsize(420,620); root.configure(bg=BG);root.protocol("WM_DELETE_WINDOW",self.hide_or_close)
         style=ttk.Style(root);style.theme_use("clam")
         style.configure("TCheckbutton",background=FIELD,foreground=FG,font=FONT,indicatorbackground="#40586b")
         style.map("TCheckbutton",background=[("active",FIELD)],foreground=[("disabled",MUTED),("active",FG)])
         outer=tk.Frame(root,bg=BG);outer.pack(fill="both",expand=True,padx=16,pady=14)
-        self.label(outer,"DECK VPN GUARD",size=12,bold=True,color=MUTED).pack(anchor="w",pady=(0,8))
+        heading=tk.Frame(outer,bg=BG);heading.pack(fill="x",pady=(0,8))
+        self.label(heading,"DECK VPN GUARD",size=12,bold=True,color=MUTED).pack(side="left")
+        tk.Button(heading,text="Quit",command=self.close,bg=BG,fg=MUTED,activebackground=FIELD,activeforeground=FG,relief="flat",bd=0).pack(side="right")
+        tk.Button(heading,text="Hide",command=self.hide_or_close,bg=BG,fg=MUTED,activebackground=FIELD,activeforeground=FG,relief="flat",bd=0).pack(side="right")
         hero=tk.Frame(outer,bg=CARD,highlightthickness=1,highlightbackground="#355163");hero.pack(fill="x")
         top=tk.Frame(hero,bg=CARD);top.pack(fill="x",padx=14,pady=(14,4))
         self.shield=tk.Canvas(top,width=42,height=46,bg=CARD,highlightthickness=0);self.shield.pack(side="left",padx=(0,10))
@@ -50,6 +54,8 @@ class App:
         self.details=self.label(result,"Exit country · provider · ASN",bg=FIELD,color=MUTED,wrap=390);self.details.pack(anchor="w",fill="x",padx=10)
         self.ips=self.label(result,"IPv4  —\nIPv6  —\nDirect IPv4  —",bg=FIELD,color=FG,wrap=390);self.ips.pack(anchor="w",fill="x",padx=10,pady=4)
         self.footer=self.label(outer,"Tests contact ipify, Cloudflare and IPLeak on demand.",color=MUTED,size=9,wrap=420);self.footer.pack(anchor="w")
+        try:self.tray=Tray(root,self.toggle_window,self.tray_context,self.show_window)
+        except Exception:self.tray=None
         self.update_ui();root.after(100,self.deliver);root.after(350,self.unlock);root.after(2500,self.poll)
 
     def label(self,parent,text,size=10,bold=False,color=FG,bg=BG,wrap=None):
@@ -123,6 +129,7 @@ class App:
         self.guard.config(text="Turn off kill switch…" if s and (s.get("armed") or s.get("lock")) else "Enable kill switch")
         self.server_label.config(text="Location: "+(s.get("selected") or "Fastest available" if s else "—"))
         if s and s.get("error"):self.subtitle.config(text=s["error"][:120])
+        if self.tray:self.tray.update(s)
     def command(self,op,arg=None,label="Working…"):
         self.submit(label,lambda:self.bridge.call(op,arg),self.store_state,clear=True)
     def toggle_connection(self):
@@ -177,8 +184,28 @@ class App:
         provider=" · ".join(v for v in (d.get("isp"),f"AS{d['asn']}" if d.get("asn") else "") if v)
         self.details.config(text="\n".join(v for v in (place,provider, f"Exit {d['ip']}" if d.get("ip") else "") if v) or "Exit details unavailable")
         self.ips.config(text="\n".join(f"{label}  {result.get(key) or 'Blocked / unavailable'}" for label,key in (("IPv4","ipv4"),("IPv6","ipv6"),("Direct IPv4","direct")))+f"\nTest: {result.get('elapsed',0):.1f} s")
+    def show_window(self):
+        if self.closed:return
+        self.root.deiconify();self.root.lift();self.root.focus_force()
+    def toggle_window(self):
+        if self.root.state()=="withdrawn":self.show_window()
+        else:self.hide_or_close()
+    def hide_or_close(self):
+        if self.tray and self.tray.available and self.dialog is None:
+            self.root.withdraw()
+        elif self.dialog is None:self.close()
+    def tray_context(self,x,y):
+        self.show_window()
+        menu=tk.Menu(self.root,tearoff=0)
+        menu.add_command(label="Open Deck VPN Guard",command=self.show_window)
+        menu.add_command(label="Hide to tray",command=self.hide_or_close)
+        menu.add_separator();menu.add_command(label="Quit app (keep VPN)",command=self.close)
+        try:menu.tk_popup(x,y)
+        finally:menu.grab_release()
     def close(self):
-        self.closed=True;self.bridge.close();self.root.destroy()
+        self.closed=True
+        if self.tray:self.tray.close()
+        self.bridge.close();self.root.destroy()
 
 def main():
     if os.geteuid()==0:raise SystemExit("Run the desktop app as your normal user, not root.")

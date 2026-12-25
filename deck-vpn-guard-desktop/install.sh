@@ -13,7 +13,7 @@ sudo test ! -L "$ROOT/desktop-bridge.py" || { echo "Unexpected bridge symlink. S
 # The only privileged installation is this narrow, root-owned session helper.
 sudo install -o root -g root -m 755 bridge.py "$ROOT/desktop-bridge.py"
 install -d -m 700 "$APP"
-install -m 644 app.py client.py diagnostics.py "$APP/"
+install -m 644 app.py client.py diagnostics.py tray.py "$APP/"
 install -d "$(dirname "$LAUNCHER")"
 cat > "$LAUNCHER" <<'EOF'
 [Desktop Entry]
