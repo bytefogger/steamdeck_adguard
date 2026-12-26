@@ -1,49 +1,118 @@
 # Deck VPN Guard
 
-A Decky plugin for controlling AdGuard VPN on Steam Deck, with a persistent optional firewall kill switch.
+AdGuard VPN integration for Steam Deck, providing Gaming Mode and Desktop Mode controls through a shared system service.
 
 ## Features
-- Connect, disconnect and select a VPN server from Gaming Mode.
-- Automatically load available locations and show actual connection status.
-- Auto-connect on boot and retry while a connection is requested.
-- Independent IPv4/IPv6 firewall guard that remains enabled when the VPN disconnects.
-- On-demand public-IP tests, approximate exit country/city, network provider and ASN, baseline comparison, and an external IP/DNS/WebRTC test link.
 
-Requires an AdGuard VPN account. The proprietary AdGuard Linux CLI is downloaded separately from AdGuard and verified against its signing key. It is not redistributed here.
+- VPN connection and server selection
+- Persistent IPv4 and IPv6 firewall kill switch
+- Automatic connection at startup and reconnection
+- Connection status and public IP diagnostics
+- External IP, DNS and WebRTC leak testing
+- Desktop application with system tray integration
 
-## Install
+## Requirements
 
-Download the installable ZIP from [Releases](https://github.com/bytefogger/steamdeck_adguard/releases). The source ZIP generated automatically by GitHub is **not** a Decky installation package.
+- Steam Deck running SteamOS
+- Decky Loader for Gaming Mode integration
+- AdGuard VPN account
+- Administrator access (sudo)
 
-First-time setup installs a local systemd service and a NetworkManager startup dependency, then requires authentication of the separate AdGuard CLI profile. Read the [installation and recovery guide](docs/installation-and-testing.md) before running the installer.
+## Installation
 
-If the 0.2.0 system backend is already installed, install the 0.2.2 ZIP directly through Decky Developer Mode. Do not rerun the system installer.
+### 1. Download
+
+Download the installation package from [Releases](https://github.com/bytefogger/steamdeck_adguard/releases).
+
+Download the official AdGuard VPN CLI x86-64 archive from the [AdGuard release page](https://github.com/AdguardTeam/AdGuardVPNCLI/releases/tag/v1.9.4).
+
+### 2. Install the backend
+
+Extract the Deck VPN Guard ZIP and open Konsole in Desktop Mode.
+
+```bash
+cd ~/Downloads/deck-vpn-guard
+
+sudo bash setup.sh --check-only
+
+sudo bash setup.sh "$HOME/Downloads/adguardvpn-cli-1.9.4-linux-x86_64.tar.gz"
+```
+
+Adjust the paths to match your download location.
+
+The installer verifies the AdGuard CLI signature, installs the system service and configures its startup dependency. The kill switch and automatic connection are disabled by default.
+
+### 3. Authenticate
+
+```bash
+sudo env HOME=/home/.deck-vpn-guard \
+  AGVPN_CLI_DATA_PATH=/home/.deck-vpn-guard/profile \
+  XDG_DATA_HOME=/home/.deck-vpn-guard \
+  /home/.deck-vpn-guard/adguardvpn-cli login
+```
+
+Complete authentication using your AdGuard account.
+
+### 4. Gaming Mode
+
+1. Open Decky Loader.
+2. Enable Developer Mode in Settings.
+3. Select **Install Plugin from ZIP File**.
+4. Select the Deck VPN Guard release ZIP.
+
+### 5. Desktop Mode (optional)
+
+Download and extract the desktop companion package from Releases.
+
+Open Konsole in the extracted directory and run:
+
+```bash
+bash install.sh
+```
+
+Launch **Deck VPN Guard** from the application menu. Both interfaces use the same backend, VPN account and persistent settings.
+
+## Architecture
+
+Deck VPN Guard uses the official AdGuard VPN CLI for VPN connectivity.
+
+A dedicated systemd service manages the connection lifecycle, persistent configuration and firewall rules. Gaming Mode and Desktop Mode communicate with this service through a local Unix socket.
+
+The kill switch uses an independent nftables table with default-drop IPv4 and IPv6 filtering. When enabled, ordinary network traffic is permitted through the VPN tunnel only, with restricted exceptions for VPN transport and essential network configuration.
+
+A NetworkManager drop-in ensures firewall initialization precedes normal network startup. Existing system service definitions and firewall rules are not overwritten.
 
 ## Recovery
 
-If networking is blocked, run this from a local Desktop Mode terminal:
+To disable the firewall guard and restore normal networking, run:
 
 ```bash
 sudo /home/.deck-vpn-guard/recovery.sh
 ```
 
-This disables the local guard service, removes its NetworkManager dependency and firewall table, and restores normal networking without deleting the AdGuard account profile.
+This removes the NetworkManager dependency, disables the service and removes its dedicated firewall table while preserving the AdGuard account profile.
 
 ## Build from source
 
-Node.js, npm and Python 3 are required.
+Requires Node.js, npm and Python 3.
 
 ```bash
 npm ci --ignore-scripts
 python3 build.py
 ```
 
-The build script type-checks and compiles the frontend, runs the mocked Python and UI tests, validates the shell scripts, and packages an installable ZIP. Generated files and dependencies are excluded from Git. The installable ZIP is the release asset.
+The build process compiles the Decky frontend, executes automated tests and generates the installation package.
 
-## Security and privacy
+## Security
 
-No automatic public-IP diagnostics: the Run network test button queries ipify, Cloudflare and IPLeak using the ordinary Deck user. The separate VPN service manages the local firewall. Automated tests do not establish leak-free behavior on real hardware; validate the network and recovery procedure on your Deck before relying on the kill switch. See the [live testing checklist](docs/installation-and-testing.md#live-testing-checklist-important).
+The AdGuard VPN CLI is authenticated using its digital signature and a pinned signing-key fingerprint. Proprietary AdGuard binaries and account credentials are not distributed with this project.
+
+Network diagnostics are initiated manually and use external IP-check services.
+
+Automated tests do not establish leak-free operation on physical hardware. Validate the kill switch during disconnection, reconnection, sleep and startup before relying on it. See the [testing guide](docs/installation-and-testing.md#live-testing-checklist-important).
 
 ## License
 
-GPL-3.0. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md). Independent project; not affiliated with AdGuard, Valve or Decky.
+GPL-3.0. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md).
+
+Independent project, not affiliated with AdGuard, Valve or Decky Loader.
